@@ -1,0 +1,4 @@
+.venv/
+.pio/
+.vscode/
+.claude/settings.local.json
