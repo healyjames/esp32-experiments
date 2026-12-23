@@ -36,12 +36,17 @@ None. The USB cable carries the power, the uploads and the log.
 
 ## Steps
 
-- [ ] **1. Join the Wi-Fi, and rejoin if it drops.**
+- [x] **1. Join the Wi-Fi, and rejoin if it drops.**
   - Concept: how a device gets an IP address, and checking for a problem on each pass of `loop()`.
   - Before any code: add `secrets.h` to `.gitignore` (`logs/` is already there), so the Wi-Fi password and browsing log are never committed.
   - Proof: the monitor prints the board's address, and `ping BOARD-IP` replies. Turn the router's Wi-Fi off and on: the board reconnects without being touched.
-- [ ] **2. Hear a lookup.** Listen on port 53 (the DNS port) and print the name asked for.
-  - Concept: UDP, ports, and checking lengths before reading bytes.
+  - Result (2026-12-22): joined, and `ping` got 4 of 4 replies, averaging 107 ms. Wi-Fi power saving is the likely cause of the delay: try turning it off in step 3 and compare. **The rejoin code is written but not tested**, because the router had to stay on. That test moved to step 6. The upload needed the BOOT button held.
+- [x] **2a. Hear free text.** The laptop sends "hello" to the board over Wi-Fi, and the board prints it. (Split from step 2, to learn messaging before DNS.)
+  - Concept: UDP, ports, and who a message comes from and goes to.
+  - Proof: send "hello" from PowerShell to port 5000. It appears in the monitor with the laptop's address.
+  - Result (2026-12-23): "hello" came through. The wrong-port test was worked out rather than run: the message reaches the board, but nothing is listening, so it is thrown away.
+- [ ] **2b. Hear a lookup.** Listen on port 53 (the DNS port) instead, and print the name asked for.
+  - Concept: a protocol (an agreed message format), and checking lengths before reading bytes.
   - Proof: run `nslookup github.com. BOARD-IP` on the PC. The name appears in the monitor. `nslookup` itself times out, which is expected because we do not answer yet.
 - [ ] **3. Pass it on.** Send the lookup to Quad9 (`9.9.9.9`) and return its answer.
   - Concept: the ID number that matches an answer to its question, and giving up after a time limit.
@@ -54,6 +59,7 @@ None. The USB cable carries the power, the uploads and the log.
   - Proof: temporarily pass lookups to `192.0.2.1`, an address reserved for examples that never answers. While one lookup hangs, a blocked name is still answered straight away. Then change it back.
 - [ ] **6. Use it for real, and keep the log.** Save the monitor output with PlatformIO's built-in `time` and `log2file` filters, then point the PC at the board.
   - Concept: how a computer picks its DNS server, and how lookups can go round it.
+  - First, the test left over from step 1: restart the router and check that the board rejoins by itself, with the same address.
   - Proof: browse for a few minutes. The names appear in a new file in `logs/` with times and allowed or blocked. Then practise the undo commands below.
 
 After step 6, leave it running for about a week whenever the PC is on. That log is the starting point for the alerts experiment.

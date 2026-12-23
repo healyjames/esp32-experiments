@@ -1,5 +1,6 @@
 .venv/
 .pio/
 logs/
+secrets.h
 .vscode/
 .claude/settings.local.json
