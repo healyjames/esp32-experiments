@@ -49,13 +49,15 @@ None. The USB cable carries the power, the uploads and the log.
   - Concept: a protocol (an agreed message format), and checking lengths before reading bytes.
   - Proof: run `nslookup github.com. BOARD-IP` on the PC. The name appears in the monitor. `nslookup` itself times out, which is expected because we do not answer yet.
   - Result (2026-12-23): three lookups appeared: the board's own name (`in-addr.arpa`), then `github.com` twice (IPv4 and IPv6). `nslookup` timed out as expected. A deliberately broken message was ignored.
-- [ ] **3. Pass it on.** Send the lookup to Quad9 (`9.9.9.9`) and return its answer.
+- [x] **3. Pass it on.** Send the lookup to Quad9 (`9.9.9.9`) and return its answer.
   - Concept: the ID number that matches an answer to its question, and giving up after a time limit.
   - Added along the way: the log says what each lookup wants (IPv4 address, IPv6 address, device name), and prints `-------` after 2 seconds with no lookups.
   - Proof: `nslookup github.com. BOARD-IP` now returns an address.
-- [ ] **4. Block a name.** Check each name against a short list in the code. Blocking `doubleclick.net` also blocks `ads.doubleclick.net`, but must not block `notdoubleclick.net`.
+  - Result (2026-12-23): `github.com` returned a real address through the board. Turning off Wi-Fi power saving cut the average `ping` from 107 ms to 9 ms. Repeat lookups took about 65 to 75 ms through the board, against 20 to 35 ms asking Quad9 directly. The first took 1.3 seconds, cause not known.
+- [x] **4. Block a name.** Check each name against a short list in the code. Blocking `doubleclick.net` also blocks `ads.doubleclick.net`, but must not block `notdoubleclick.net`.
   - Concept: comparing text from the end, and a small self-check that runs at start-up.
   - Proof: the self-check prints OK, `doubleclick.net` returns `0.0.0.0`, and `github.com` still returns a real address.
+  - Result (2026-12-23): the self-check printed OK. `doubleclick.net` and `ads.doubleclick.net` were blocked with `0.0.0.0`. `notdoubleclick.net` and `github.com` were allowed. The monitor shows a stray symbol (a byte with the value 0) before the first line after a restart: harmless, but remember it when analysing the log files.
 - [ ] **5. Stop waiting.** Keep a list of unanswered lookups, so one slow answer does not hold up the rest.
   - Concept: non-blocking code (carry on working, and check back later).
   - Proof: temporarily pass lookups to `192.0.2.1`, an address reserved for examples that never answers. While one lookup hangs, a blocked name is still answered straight away. Then change it back.
