@@ -58,12 +58,15 @@ None. The USB cable carries the power, the uploads and the log.
   - Concept: comparing text from the end, and a small self-check that runs at start-up.
   - Proof: the self-check prints OK, `doubleclick.net` returns `0.0.0.0`, and `github.com` still returns a real address.
   - Result (2026-12-23): the self-check printed OK. `doubleclick.net` and `ads.doubleclick.net` were blocked with `0.0.0.0`. `notdoubleclick.net` and `github.com` were allowed. The monitor shows a stray symbol (a byte with the value 0) before the first line after a restart: harmless, but remember it when analysing the log files.
-- [ ] **5. Stop waiting.** Keep a list of unanswered lookups, so one slow answer does not hold up the rest.
+- [x] **5. Stop waiting.** Keep a list of unanswered lookups, so one slow answer does not hold up the rest.
   - Concept: non-blocking code (carry on working, and check back later).
   - Proof: temporarily pass lookups to `192.0.2.1`, an address reserved for examples that never answers. While one lookup hangs, a blocked name is still answered straight away. Then change it back.
+  - Result (2026-12-23): with a server that never answers, each lookup was given up on after about a second, and a blocked name sent behind three hanging lookups was answered in about 40 ms. With Quad9 back, 60 of 60 single lookups were answered.
+  - Known limit: the board's network software queues only 6 messages per door. 20 lookups sent at the same instant: about 7 answered, both before and after this step. Sent 5 ms apart: 20 of 20. Windows should ask again when it gets no answer.
 - [ ] **6. Use it for real, and keep the log.** Save the monitor output with PlatformIO's built-in `time` and `log2file` filters, then point the PC at the board.
   - Concept: how a computer picks its DNS server, and how lookups can go round it.
   - First, the test left over from step 1: restart the router and check that the board rejoins by itself, with the same address.
+  - Watch for: pages that are slow to start loading. That could be the 6-message limit from step 5. The AsyncUDP library that comes with Arduino-ESP32 has room for 32, so it is the likely fix.
   - Proof: browse for a few minutes. The names appear in a new file in `logs/` with times and allowed or blocked. Then practise the undo commands below.
 
 After step 6, leave it running for about a week whenever the PC is on. That log is the starting point for the alerts experiment.

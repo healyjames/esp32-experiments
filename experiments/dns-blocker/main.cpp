@@ -34,7 +34,21 @@ const char *BLOCKLIST[] = {
   "smartadserver.com",
 };
 
-WiFiUDP udp;
+// A note about a question we have passed to Quad9, so we can deal with the answer later.
+struct Note {
+  bool inUse;
+  uint16_t ourId;           // the ID we gave it
+  uint8_t theirId1;         // the ID it came with, which is two bytes
+  uint8_t theirId2;
+  IPAddress askedBy;
+  uint16_t port;
+  uint32_t askedAt;
+  String name;              // only for the log
+};
+Note notes[32];
+
+WiFiUDP udp;    // door 53, where questions arrive
+WiFiUDP quad9;  // the door we talk to Quad9 through
 uint32_t lastLookupAt = 0;
 bool groupOpen = false;  // true from the first lookup until the ------- line
 
@@ -133,35 +147,80 @@ int answerBlocked(uint8_t *message, int questionLength, int type) {
   return questionLength + sizeof(address);
 }
 
-// Ask Quad9 the question in `message`, and replace it with the answer.
-// Returns the answer's length, or 0 if no answer came in time.
-int askQuad9(uint8_t *message, int length, int messageSize) {
-  uint8_t id1 = message[0];  // the question's ID number is its first two bytes
-  uint8_t id2 = message[1];
+// Find the note with this ID, or nullptr if there isn't one.
+Note *findNote(uint16_t ourId) {
+  for (Note &note : notes) {
+    if (note.inUse && note.ourId == ourId) return &note;
+  }
+  return nullptr;
+}
 
-  WiFiUDP quad9;
-  quad9.begin(0);  // 0 means any free port. A new one each time, so late answers find nobody listening
+void sendReply(IPAddress to, uint16_t port, const uint8_t *message, int length) {
+  udp.beginPacket(to, port);
+  udp.write(message, length);
+  udp.endPacket();
+}
+
+// Pass the question on to Quad9 and note down who asked. Doesn't wait for the answer.
+void askQuad9(uint8_t *message, int length, const char *name) {
+  Note *note = nullptr;
+  for (Note &n : notes) {
+    if (!n.inUse) note = &n;
+  }
+  if (note == nullptr) {
+    Serial.printf("  Too many lookups waiting, so ignored %s\n", name);
+    return;
+  }
+
+  uint16_t ourId;
+  do {
+    ourId = esp_random();
+  } while (findNote(ourId) != nullptr);  // pick again if that ID is already in use
+
+  *note = {true, ourId, message[0], message[1], udp.remoteIP(), udp.remotePort(), millis(), name};
+
+  message[0] = ourId / 256;
+  message[1] = ourId % 256;
   quad9.beginPacket(QUAD9, DNS_PORT);
   quad9.write(message, length);
   quad9.endPacket();
-
-  uint32_t askedAt = millis();
-  while (millis() - askedAt < ANSWER_TIMEOUT_MS) {
-    if (quad9.parsePacket() > 0) {
-      int answerLength = quad9.read(message, messageSize);
-      quad9.clear();
-      bool fromQuad9 = quad9.remoteIP() == QUAD9 && quad9.remotePort() == DNS_PORT;
-      bool sameId = answerLength >= DNS_HEADER_SIZE && message[0] == id1 && message[1] == id2;
-      if (fromQuad9 && sameId) return answerLength;
-    }
-    delay(1);
-  }
-  return 0;
 }
 
-// If a lookup has arrived, print it, get an answer (our own if it is blocked, or else from Quad9), and send it back.
-void checkForLookup() {
-  if (udp.parsePacket() == 0) return;  // nothing waiting
+// If Quad9 has answered, find our note and send the answer to whoever asked. Returns true if something arrived.
+bool checkForAnswer() {
+  if (quad9.parsePacket() == 0) return false;
+
+  uint8_t message[1460];
+  int length = quad9.read(message, sizeof(message));
+  quad9.clear();
+  bool fromQuad9 = quad9.remoteIP() == QUAD9 && quad9.remotePort() == DNS_PORT;
+  if (!fromQuad9 || length < DNS_HEADER_SIZE) return true;
+
+  Note *note = findNote(message[0] * 256 + message[1]);
+  if (note == nullptr) return true;  // too late: we already gave up on it
+
+  message[0] = note->theirId1;  // put back the ID it came with
+  message[1] = note->theirId2;
+  sendReply(note->askedBy, note->port, message, length);
+  note->inUse = false;
+  return true;
+}
+
+// Free the notes of questions that Quad9 never answered.
+void giveUpOnOldNotes() {
+  for (Note &note : notes) {
+    // YOUR TURN: if this note is in use and has waited too long, print its name and free it.
+    if(note.inUse && millis() - note.askedAt > ANSWER_TIMEOUT_MS) {
+      Serial.printf("  Quad9 never answered %s\n", note.name.c_str());
+      note.inUse = false;
+    }
+  }
+}
+
+// If a lookup has arrived, print it, then answer it ourselves if it is blocked, or else ask Quad9.
+// Returns true if something arrived.
+bool checkForLookup() {
+  if (udp.parsePacket() == 0) return false;
 
   uint8_t message[1460];  // the most the UDP library can hold, as answers are longer than questions
   int length = udp.read(message, sizeof(message));
@@ -172,7 +231,7 @@ void checkForLookup() {
   int questionLength = typeAt + 4;  // two bytes of type, then two we don't use
   if (typeAt == 0 || questionLength > length) {
     Serial.printf("Ignored a broken message from %s\n", udp.remoteIP().toString().c_str());
-    return;
+    return true;
   }
 
   int type = message[typeAt] * 256 + message[typeAt + 1];
@@ -182,24 +241,24 @@ void checkForLookup() {
   lastLookupAt = millis();
   groupOpen = true;
 
-  int answerLength = blocked ? answerBlocked(message, questionLength, type) : askQuad9(message, length, sizeof(message));
-  if (answerLength == 0) {
-    Serial.println("  No answer from Quad9 in time");
-    return;
+  if (blocked) {
+    int answerLength = answerBlocked(message, questionLength, type);
+    sendReply(udp.remoteIP(), udp.remotePort(), message, answerLength);
+  } else {
+    askQuad9(message, length, name);
   }
-
-  udp.beginPacket(udp.remoteIP(), udp.remotePort());
-  udp.write(message, answerLength);
-  udp.endPacket();
+  return true;
 }
 
 void setup() {
+  Serial.setTxBufferSize(4096);  // lets printing carry on in the background, instead of holding us up
   Serial.begin(115200);  // must match monitor_speed in platformio.ini
   selfCheck();
   WiFi.setAutoReconnect(false);  // the library only retries after some kinds of drop, so loop() does it
   WiFi.setSleep(false);  // power saving switches the radio off for short moments, which delays every message
   joinWifi();
   udp.begin(DNS_PORT);
+  quad9.begin(0);  // 0 means any free port
 }
 
 void loop() {
@@ -208,11 +267,13 @@ void loop() {
     joinWifi();
   }
 
-  checkForLookup();
+  bool gotLookup = checkForLookup();
+  bool gotAnswer = checkForAnswer();
+  giveUpOnOldNotes();
 
   if (groupOpen && millis() - lastLookupAt > QUIET_MS) {
     Serial.println("-------");
     groupOpen = false;
   }
-  delay(1);
+  if (!gotLookup && !gotAnswer) delay(1);  // only rest when there was nothing to do
 }
