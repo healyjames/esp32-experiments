@@ -51,6 +51,7 @@ None. The USB cable carries the power, the uploads and the log.
   - Result (2026-12-23): three lookups appeared: the board's own name (`in-addr.arpa`), then `github.com` twice (IPv4 and IPv6). `nslookup` timed out as expected. A deliberately broken message was ignored.
 - [ ] **3. Pass it on.** Send the lookup to Quad9 (`9.9.9.9`) and return its answer.
   - Concept: the ID number that matches an answer to its question, and giving up after a time limit.
+  - Added along the way: the log says what each lookup wants (IPv4 address, IPv6 address, device name), and prints `-------` after 2 seconds with no lookups.
   - Proof: `nslookup github.com. BOARD-IP` now returns an address.
 - [ ] **4. Block a name.** Check each name against a short list in the code. Blocking `doubleclick.net` also blocks `ads.doubleclick.net`, but must not block `notdoubleclick.net`.
   - Concept: comparing text from the end, and a small self-check that runs at start-up.
