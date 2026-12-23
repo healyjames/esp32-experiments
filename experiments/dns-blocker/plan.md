@@ -45,9 +45,10 @@ None. The USB cable carries the power, the uploads and the log.
   - Concept: UDP, ports, and who a message comes from and goes to.
   - Proof: send "hello" from PowerShell to port 5000. It appears in the monitor with the laptop's address.
   - Result (2026-12-23): "hello" came through. The wrong-port test was worked out rather than run: the message reaches the board, but nothing is listening, so it is thrown away.
-- [ ] **2b. Hear a lookup.** Listen on port 53 (the DNS port) instead, and print the name asked for.
+- [x] **2b. Hear a lookup.** Listen on port 53 (the DNS port) instead, and print the name asked for.
   - Concept: a protocol (an agreed message format), and checking lengths before reading bytes.
   - Proof: run `nslookup github.com. BOARD-IP` on the PC. The name appears in the monitor. `nslookup` itself times out, which is expected because we do not answer yet.
+  - Result (2026-12-23): three lookups appeared: the board's own name (`in-addr.arpa`), then `github.com` twice (IPv4 and IPv6). `nslookup` timed out as expected. A deliberately broken message was ignored.
 - [ ] **3. Pass it on.** Send the lookup to Quad9 (`9.9.9.9`) and return its answer.
   - Concept: the ID number that matches an answer to its question, and giving up after a time limit.
   - Proof: `nslookup github.com. BOARD-IP` now returns an address.

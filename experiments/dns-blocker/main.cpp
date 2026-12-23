@@ -4,7 +4,8 @@
 #include "secrets.h"
 
 const uint32_t JOIN_TIMEOUT_MS = 20000;
-const uint16_t LISTEN_PORT = 5000;
+const uint16_t DNS_PORT = 53;
+const int DNS_HEADER_SIZE = 12;  // the housekeeping bytes before the name
 
 WiFiUDP udp;
 
@@ -26,23 +27,53 @@ void joinWifi() {
   }
 }
 
-// If a message has arrived, print who sent it and what it says.
-void checkForMessage() {
+// Copy the name out of a DNS message, adding the dots. Returns false if the message is broken.
+bool readName(const uint8_t *message, int length, char *name, int nameSize) {
+  int pos = DNS_HEADER_SIZE;  // where we are in the message
+  int used = 0;               // how much of the name we have so far
+
+  while (true) {
+    if (pos >= length) return false;  // the message stopped before its end marker
+    int partLength = message[pos++];
+    if (partLength == 0) break;  // the end marker
+
+    if (partLength > 63) return false;                   // the most DNS allows
+    if (pos + partLength > length) return false;         // claims more letters than are left
+    if (used + partLength + 2 > nameSize) return false;  // no room for a dot, the letters and the final 0
+
+    if (used > 0) name[used++] = '.';  // a dot before every part except the first
+    for (int i = 0; i < partLength; i++) {
+      uint8_t c = message[pos++];
+      name[used++] = (isalnum(c) || c == '-' || c == '_') ? c : '?';  // so odd characters can't mess up the log
+    }
+  }
+
+  name[used] = 0;  // marks the end of text in C++
+  return true;
+}
+
+// If a lookup has arrived, print who asked and for which name.
+void checkForLookup() {
   if (udp.parsePacket() == 0) return;  // nothing waiting
 
-  char text[101];  // room for 100 letters, plus the 0 that marks the end of text in C++
-  int length = udp.read(text, 100);
-  text[length] = 0;
-  udp.clear();  // throw away anything past 100 letters, or the next message can't get in
+  uint8_t message[512];
+  int length = udp.read(message, sizeof(message));
+  udp.clear();  // throw away anything that didn't fit, or the next message can't get in
 
-  Serial.printf("Message from %s: %s\n", udp.remoteIP().toString().c_str(), text);
+  char name[256];
+  if (!readName(message, length, name, sizeof(name))) {
+    Serial.printf("Ignored a broken message from %s\n", udp.remoteIP().toString().c_str());
+    return;
+  }
+
+  Serial.printf("Lookup from %s for %s\n", udp.remoteIP().toString().c_str(), name);
 }
 
 void setup() {
   Serial.begin(115200);  // must match monitor_speed in platformio.ini
   WiFi.setAutoReconnect(false);  // the library only retries after some kinds of drop, so loop() does it
   joinWifi();
-  udp.begin(LISTEN_PORT);
+  udp.begin(DNS_PORT);
 }
 
 void loop() {
@@ -51,6 +82,6 @@ void loop() {
     joinWifi();
   }
 
-  checkForMessage();
+  checkForLookup();
   delay(100);
 }
