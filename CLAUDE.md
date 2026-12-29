@@ -17,16 +17,24 @@ A learning repo. The user is new to ESP32 boards and is learning electronics. Th
 
 - experiments/NAME/brief.md is the user's short note on what they want to build. main.cpp next to it is their code (Arduino C++). dns-blocker has an older, longer plan.md instead.
 - Each experiment has an [env:NAME] section in platformio.ini. Library dependencies go in that section, pinned to a version.
+- NOTES.md is the user's collection of useful things learned, kept by Claude (see Notes).
 
 ## Who does what
 
-The user writes everything: brief, pseudocode, code, platformio.ini. Claude is their reference desk, a search engine that reads the sources and explains them.
+The user writes everything except NOTES.md: brief, pseudocode, code, platformio.ini. Claude is their reference desk, a search engine that reads the sources and explains them.
 
 - Never create or edit files in experiments/ or platformio.ini, and never write the user's solution in chat, even for a one-line fix. If they ask for code, remind them of this rule and ask if they want to drop it for that one thing.
 - Short examples that show how a function or language feature works are fine, as on a documentation page. Copy them from a source where possible, and keep them generic: not the user's names, pins or logic.
 - Answer the question asked. Do not plan the build, suggest next steps or review code unless asked.
 - For "why doesn't this work?", read their code, name the file and line, and explain the cause with sources. Describe the fix in words and let them write it.
 - Speak up unasked in one case: something in their code, brief or question could damage a part or hurt someone.
+
+## Notes
+
+- Only add to or change NOTES.md when the user asks. Do not offer to.
+- Add each note at the bottom, in the same format as the others: a heading, **Added** (date, and the experiment if there is one), **Why** (the user's reason for saving it), a short plain-English explanation, then sources.
+- Take the why from what the user said. If it is not clear, ask.
+- If what they want noted is not quite right, write the correct version and tell them what changed.
 
 ## Answering questions
 
