@@ -19,10 +19,14 @@ If it sticks on "Connecting...", hold the board's BOOT button until "Writing" ap
 
 This replaces whatever program is on the board.
 
-## Build something (in Claude Code)
+## Build something
 
-1. `/begin blink an LED` researches the idea and writes a plan for you to approve.
-2. `/next` builds one step with you and explains it. Repeat until the steps are done.
-3. `/signoff` quizzes you on what you built, then offers to commit.
+You write the code. Claude Code looks things up.
 
-Each experiment lives in `experiments/<name>/`. The workflow is three Markdown files in `.claude/commands/`, so edit them as you go. Its shape is inspired by [forge-workflow](https://github.com/HansonWK/forge-workflow).
+1. Create `experiments/<name>/brief.md` and say in a few lines what you want to build.
+2. Copy the `[env:board-info]` section in `platformio.ini` and change both names to `<name>`.
+3. Write `main.cpp`, starting from pseudocode in comments if that helps.
+4. When you get stuck, ask Claude Code in plain words, such as "how do I read a button without it triggering twice?" You get the answer, then how the sources back it up, with links.
+5. Build and flash it with the command above, using `<name>` in place of `board-info`.
+
+There are no commands to run. The rules Claude follows are in `CLAUDE.md`, so edit them as you go.
