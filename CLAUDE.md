@@ -4,7 +4,7 @@ A learning repo. The user is new to ESP32 boards and is learning electronics. Th
 
 ## Board
 
-- Classic ESP32 dev board (4 MB flash), USB serial through a CP210x chip. The exact module name is unconfirmed: it is printed on the metal can.
+- Classic ESP32 dev board (4 MB flash), USB serial through a CP210x chip. The module is an ESP32-WROOM-32, as printed on the metal can.
 - Auto-reset into download mode has failed on this board. If an upload sticks on "Connecting...", the user holds the BOOT button until "Writing" appears.
 
 ## Commands (PowerShell, from the repo root)
