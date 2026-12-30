@@ -1,9 +1,8 @@
 #include <Arduino.h>
 
 void setup() {
-  Serial.begin(115200);
+  pinMode(2, OUTPUT);
 }
 
 void loop() {
-  // runs again and again
 }
