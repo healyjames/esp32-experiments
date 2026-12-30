@@ -1,7 +1,7 @@
 #include <Arduino.h>
 
 void setup() {
-  // runs once
+  Serial.begin(115200);
 }
 
 void loop() {
